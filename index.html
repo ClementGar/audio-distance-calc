@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Δ Micros">
+<title>Δ Micros</title>
+<style>
+  :root{
+    --bg:#0e1113;
+    --panel:#171c1f;
+    --line:#262d31;
+    --ink:#e7ece9;
+    --muted:#6f7b80;
+    --accent:#d8ff3e;
+    --accent-dim:#3a4a14;
+    --num:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,system-ui,sans-serif;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    display:flex;flex-direction:column;min-height:100%;
+  }
+  header{
+    padding:26px 22px 14px;
+  }
+  header h1{
+    font-size:13px;font-weight:600;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--muted);
+  }
+  header .sub{
+    margin-top:5px;font-size:22px;font-weight:650;letter-spacing:-.01em;
+  }
+  header .sub em{font-style:normal;color:var(--accent);}
+
+  .rate{
+    display:flex;gap:8px;padding:6px 16px 18px;flex-wrap:wrap;
+  }
+  .rate button{
+    flex:1;min-width:64px;
+    background:var(--panel);border:1px solid var(--line);
+    color:var(--muted);border-radius:11px;
+    padding:11px 6px;font-size:14px;font-weight:600;
+    font-family:var(--num);cursor:pointer;transition:.12s;
+  }
+  .rate button small{display:block;font-size:9px;font-weight:500;letter-spacing:.08em;color:var(--muted);margin-top:2px;}
+  .rate button.on{
+    background:var(--accent-dim);border-color:var(--accent);color:var(--accent);
+  }
+  .rate button.on small{color:var(--accent);}
+
+  .fields{flex:1;padding:0 16px 8px;display:flex;flex-direction:column;gap:12px;}
+  .field{
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;padding:15px 18px;position:relative;
+    transition:border-color .12s;
+  }
+  .field:focus-within{border-color:var(--accent);}
+  .field label{
+    display:block;font-size:11px;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:7px;
+  }
+  .field .row{display:flex;align-items:baseline;gap:8px;}
+  .field input{
+    flex:1;min-width:0;background:none;border:none;outline:none;
+    color:var(--ink);font-family:var(--num);
+    font-size:32px;font-weight:600;letter-spacing:-.02em;
+  }
+  .field input::placeholder{color:var(--line);}
+  .field .unit{
+    font-family:var(--num);font-size:15px;font-weight:600;color:var(--muted);
+    white-space:nowrap;
+  }
+
+  .foot{padding:14px 22px 22px;display:flex;justify-content:space-between;align-items:center;}
+  .foot .c{font-size:11px;color:var(--muted);font-family:var(--num);letter-spacing:.04em;}
+  .foot button{
+    background:none;border:1px solid var(--line);color:var(--muted);
+    border-radius:9px;padding:8px 14px;font-size:12px;font-weight:600;
+    letter-spacing:.06em;cursor:pointer;
+  }
+  .foot button:active{color:var(--accent);border-color:var(--accent);}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Décalage entre micros</h1>
+    <div class="sub">Temps <em>·</em> Échantillons <em>·</em> Distance</div>
+  </header>
+
+  <div class="rate" id="rate">
+    <button data-r="44100">44,1<small>kHz</small></button>
+    <button data-r="48000" class="on">48<small>kHz</small></button>
+    <button data-r="88200">88,2<small>kHz</small></button>
+    <button data-r="96000">96<small>kHz</small></button>
+  </div>
+
+  <div class="fields">
+    <div class="field">
+      <label>Temps</label>
+      <div class="row">
+        <input id="ms" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+        <span class="unit">ms</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>Échantillons</label>
+      <div class="row">
+        <input id="smp" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+        <span class="unit" id="smpRate">@ 48 kHz</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>Distance</label>
+      <div class="row">
+        <input id="dist" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+        <span class="unit">m</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span class="c">c = 343 m/s</span>
+    <button id="clear">Effacer</button>
+  </div>
+
+<script>
+  const C = 343;                 // vitesse du son m/s
+  let rate = 48000;
+
+  const ms   = document.getElementById('ms');
+  const smp  = document.getElementById('smp');
+  const dist = document.getElementById('dist');
+  const smpRate = document.getElementById('smpRate');
+  const rateBox = document.getElementById('rate');
+
+  function rateLabel(r){ return (r/1000).toString().replace('.',',') + ' kHz'; }
+
+  // --- sélecteur de fréquence (boutons statiques) ---
+  function markRate(){
+    [...rateBox.children].forEach(b=>b.classList.toggle('on', +b.dataset.r===rate));
+    smpRate.textContent = '@ ' + rateLabel(rate);
+  }
+  [...rateBox.children].forEach(b=>{
+    b.addEventListener('click', ()=>{
+      rate = +b.dataset.r;
+      markRate();
+      // recalcule les échantillons à partir du temps actuel
+      if(ms.value!=='') recompute('ms');
+    });
+  });
+
+  // --- formatage ---
+  function parse(v){ if(v==null) return NaN; v=String(v).replace(',','.').trim(); return v===''?NaN:parseFloat(v); }
+  function fmt(n, dec){
+    if(!isFinite(n)) return '';
+    return (+n.toFixed(dec)).toString().replace('.',',');
+  }
+
+  // Le délai en secondes est la source de vérité, dérivé du champ édité.
+  function recompute(source){
+    let seconds = NaN;
+    if(source==='ms'   && ms.value!=='')   seconds = parse(ms.value)/1000;
+    if(source==='smp'  && smp.value!=='')  seconds = parse(smp.value)/rate;
+    if(source==='dist' && dist.value!=='') seconds = parse(dist.value)/C;
+
+    if(!isFinite(seconds)){
+      if(source!=='ms')   ms.value='';
+      if(source!=='smp')  smp.value='';
+      if(source!=='dist') dist.value='';
+      return;
+    }
+    if(source!=='ms')   ms.value   = fmt(seconds*1000, 4);
+    if(source!=='smp')  smp.value  = fmt(seconds*rate, 2);
+    if(source!=='dist') dist.value = fmt(seconds*C, 3);
+  }
+
+  // Plusieurs événements pour fiabilité sur Safari iOS
+  [['ms',ms],['smp',smp],['dist',dist]].forEach(([key,el])=>{
+    ['input','keyup','change'].forEach(ev=>{
+      el.addEventListener(ev, ()=>recompute(key));
+    });
+  });
+
+  document.getElementById('clear').onclick = ()=>{
+    ms.value=smp.value=dist.value=''; ms.focus();
+  };
+
+  markRate();
+</script>
+</body>
+</html>
